@@ -1,0 +1,680 @@
+// Prisma ORM 7.x / Neon PostgreSQL
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ProductType {
+  simple
+  variable
+}
+
+enum CommissionType {
+  fixed
+  percentage
+}
+
+enum PaymentType {
+  payment
+  refund
+}
+
+// ========================================
+// AUTHENTICATION USER - BETTER AUTH
+// ========================================
+
+model AuthUser {
+  id            String   @id
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false)
+  image         String?
+  phone         String   @unique
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions     Session[]
+  accounts     Account[]
+  businessUser User?
+
+  @@map("auth_users")
+}
+
+// ========================================
+// BUSINESS USER
+// ========================================
+
+model User {
+  id              BigInt    @id @default(autoincrement())
+  name            String    @db.VarChar(150)
+  email           String?   @unique
+  phone           String    @unique
+  avatar          String?
+  address         String?
+  referralCode    String?   @unique @map("referral_code")
+  status          Boolean   @default(true)
+  emailVerifiedAt DateTime? @map("email_verified_at")
+  phoneVerifiedAt DateTime? @map("phone_verified_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  // Better Auth connection
+  authUserId String?   @unique @map("auth_user_id")
+  authUser   AuthUser? @relation(fields: [authUserId], references: [id], onDelete: SetNull)
+
+  // Existing business relations
+  userRoleByUserId            UserRole[]          @relation("UserRole_userId")
+  productByCreatedBy          Product[]        @relation("Product_createdBy")
+  productByUpdatedBy          Product[]        @relation("Product_updatedBy")
+  orderByCustomerId           Order[]          @relation("Order_customerId")
+  orderByModeratorId          Order[]          @relation("Order_moderatorId")
+  orderByCreatedBy            Order[]          @relation("Order_createdBy")
+  orderByConfirmedBy          Order[]          @relation("Order_confirmedBy")
+  orderHistoryByUserId        OrderHistory[]   @relation("OrderHistory_userId")
+  orderReturnByCreatedBy      OrderReturn[]    @relation("OrderReturn_createdBy")
+  orderReturnByApprovedBy     OrderReturn[]    @relation("OrderReturn_approvedBy")
+  commissionRuleByModeratorId CommissionRule[] @relation("CommissionRule_moderatorId")
+  commissionRuleByCreatedBy   CommissionRule[] @relation("CommissionRule_createdBy")
+  commissionByModeratorId     Commission[]     @relation("Commission_moderatorId")
+  commissionByApprovedBy      Commission[]     @relation("Commission_approvedBy")
+
+  @@map("users")
+}
+
+// ========================================
+// ROLE & PERMISSION
+// ========================================
+
+model Role {
+  id                     BigInt           @id @default(autoincrement())
+  name                   String           @unique
+  createdAt              DateTime         @default(now()) @map("created_at")
+  updatedAt              DateTime         @updatedAt @map("updated_at")
+  userRoleByRoleId       UserRole[]       @relation("UserRole_roleId")
+  rolePermissionByRoleId RolePermission[] @relation("RolePermission_roleId")
+
+  @@map("roles")
+}
+
+model Permission {
+  id                           BigInt           @id @default(autoincrement())
+  name                         String           @unique
+  createdAt                    DateTime         @default(now()) @map("created_at")
+  updatedAt                    DateTime         @updatedAt @map("updated_at")
+  rolePermissionByPermissionId RolePermission[] @relation("RolePermission_permissionId")
+
+  @@map("permissions")
+}
+
+model UserRole {
+  userId BigInt @map("user_id")
+  roleId BigInt @map("role_id")
+  user   User   @relation("UserRole_userId", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  role   Role   @relation("UserRole_roleId", fields: [roleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId       BigInt     @map("role_id")
+  permissionId BigInt     @map("permission_id")
+  role         Role       @relation("RolePermission_roleId", fields: [roleId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  permission   Permission @relation("RolePermission_permissionId", fields: [permissionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+// ========================================
+// CATEGORY
+// ========================================
+
+model Category {
+  id                         BigInt           @id @default(autoincrement())
+  parentId                   BigInt?          @map("parent_id")
+  name                       String
+  slug                       String           @unique
+  image                      String?
+  description                String?          @db.Text
+  attributeConfig            Json?            @map("attribute_config")
+  sortOrder                  Int              @default(0) @map("sort_order")
+  status                     Boolean          @default(true)
+  createdAt                  DateTime         @default(now()) @map("created_at")
+  updatedAt                  DateTime         @updatedAt @map("updated_at")
+  parent                     Category?        @relation("Category_parentId", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  categoryByParentId         Category[]       @relation("Category_parentId")
+  productByCategoryId        Product[]        @relation("Product_categoryId")
+  commissionRuleByCategoryId CommissionRule[] @relation("CommissionRule_categoryId")
+
+  @@map("categories")
+}
+
+// ========================================
+// PRODUCT
+// ========================================
+
+model Product {
+  id               BigInt      @id @default(autoincrement())
+  categoryId       BigInt      @map("category_id")
+  name             String
+  slug             String      @unique
+  productType      ProductType @map("product_type")
+  shortDescription String?     @map("short_description") @db.Text
+  description      String?     @db.Text
+  attributes       Json?
+  thumbnail        String?
+  isFeatured       Boolean     @default(false) @map("is_featured")
+  metaTitle        String?     @map("meta_title")
+  metaDescription  String?     @map("meta_description") @db.Text
+  metaKeywords     String?     @map("meta_keywords") @db.Text
+  status           Boolean     @default(true)
+
+  // User ID optional
+  createdBy BigInt? @map("businessUserId")
+  updatedBy BigInt? @map("updated_by")
+
+  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  category Category @relation("Product_categoryId", fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  // User relation optional
+  createdByUser User? @relation("Product_createdBy", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  updatedByUser User? @relation("Product_updatedBy", fields: [updatedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  productVariantByProductId ProductVariant[] @relation("ProductVariant_productId")
+  productImageByProductId   ProductImage[]   @relation("ProductImage_productId")
+  orderItemByProductId      OrderItem[]      @relation("OrderItem_productId")
+  commissionRuleByProductId CommissionRule[] @relation("CommissionRule_productId")
+
+  @@map("products")
+}
+
+model ProductVariant {
+  id                               BigInt                  @id @default(autoincrement())
+  productId                        BigInt                  @map("product_id")
+  name                             String
+  sku                              String                  @unique
+  barcode                          String?                 @unique
+  baseUnitId                       BigInt                  @map("base_unit_id")
+  costPrice                        Decimal                 @map("cost_price") @db.Decimal(20, 8)
+  stockQuantity                    Decimal                 @default(0) @map("stock_quantity") @db.Decimal(16, 6)
+  reservedQuantity                 Decimal                 @default(0) @map("reserved_quantity") @db.Decimal(16, 6)
+  lowStockAlert                    Decimal                 @default(0) @map("low_stock_alert") @db.Decimal(16, 6)
+  manufacturingDate                DateTime?               @map("manufacturing_date") @db.Date
+  expiryDate                       DateTime?               @map("expiry_date") @db.Date
+  isDefault                        Boolean                 @default(false) @map("is_default")
+  status                           Boolean                 @default(true)
+  deletedAt                        DateTime?               @map("deleted_at")
+  createdAt                        DateTime                @default(now()) @map("created_at")
+  updatedAt                        DateTime                @updatedAt @map("updated_at")
+  product                          Product                 @relation("ProductVariant_productId", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  baseUnit                         Unit                    @relation("ProductVariant_baseUnitId", fields: [baseUnitId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  variantSellingUnitByVariantId VariantSellingUnit[] @relation("VariantSellingUnit_variantId")
+  productImageByVariantId       ProductImage[]       @relation("ProductImage_variantId")
+  orderItemByVariantId          OrderItem[]          @relation("OrderItem_variantId")
+  commissionRuleByVariantId     CommissionRule[]     @relation("CommissionRule_variantId")
+
+  @@map("product_variants")
+}
+
+model Unit {
+  id                               BigInt               @id @default(autoincrement())
+  name                             String
+  symbol                           String               @unique
+  dimension                        String
+  conversionFactor                 Decimal?             @map("conversion_factor") @db.Decimal(20, 8)
+  status                           Boolean              @default(true)
+  createdAt                        DateTime             @default(now()) @map("created_at")
+  updatedAt                        DateTime             @updatedAt @map("updated_at")
+  productVariantByBaseUnitId       ProductVariant[]     @relation("ProductVariant_baseUnitId")
+  variantSellingUnitByUnitId       VariantSellingUnit[] @relation("VariantSellingUnit_unitId")
+  commissionRuleByCommissionUnitId CommissionRule[]     @relation("CommissionRule_commissionUnitId")
+
+  @@map("units")
+}
+
+model VariantSellingUnit {
+  id                       BigInt         @id @default(autoincrement())
+  variantId                BigInt         @map("variant_id")
+  unitId                   BigInt         @map("unit_id")
+  label                    String
+  conversionFactor         Decimal        @map("conversion_factor") @db.Decimal(20, 8)
+  regularPrice             Decimal        @map("regular_price") @db.Decimal(16, 2)
+  salePrice                Decimal?       @map("sale_price") @db.Decimal(16, 2)
+  minQuantity              Decimal        @default(1) @map("min_quantity") @db.Decimal(16, 6)
+  maxQuantity              Decimal?       @map("max_quantity") @db.Decimal(16, 6)
+  quantityStep             Decimal        @default(1) @map("quantity_step") @db.Decimal(16, 6)
+  isDefault                Boolean        @default(false) @map("is_default")
+  status                   Boolean        @default(true)
+  createdAt                DateTime       @default(now()) @map("created_at")
+  updatedAt                DateTime       @updatedAt @map("updated_at")
+  variant                  ProductVariant @relation("VariantSellingUnit_variantId", fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  unit                     Unit           @relation("VariantSellingUnit_unitId", fields: [unitId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orderItemBySellingUnitId OrderItem[]    @relation("OrderItem_sellingUnitId")
+
+  @@map("variant_selling_units")
+}
+
+// ========================================
+// PRODUCT IMAGE
+// ========================================
+
+model ProductImage {
+  id        BigInt          @id @default(autoincrement())
+  productId BigInt          @map("product_id")
+  variantId BigInt?         @map("variant_id")
+  imageUrl  String          @map("image_url") @db.Text
+  altText   String?         @map("alt_text")
+  sortOrder Int             @default(0) @map("sort_order")
+  isPrimary Boolean         @default(false) @map("is_primary")
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @updatedAt @map("updated_at")
+  product   Product         @relation("ProductImage_productId", fields: [productId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  variant   ProductVariant? @relation("ProductImage_variantId", fields: [variantId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("product_images")
+}
+
+// ========================================
+// ORDER
+// ========================================
+
+model Order {
+  id                    BigInt         @id @default(autoincrement())
+  orderNumber           String         @unique @map("order_number")
+  customerId            BigInt?        @map("customer_id")
+  customerName          String         @map("customer_name")
+  customerPhone         String         @map("customer_phone")
+  customerEmail         String?        @map("customer_email")
+  shippingAddress       Json           @map("shipping_address")
+  moderatorId           BigInt?        @map("moderator_id")
+  referralCode          String?        @map("referral_code")
+  createdBy             BigInt?        @map("created_by")
+  confirmedBy           BigInt?        @map("confirmed_by")
+  orderSource           String         @map("order_source")
+  subtotal              Decimal        @db.Decimal(16, 2)
+  discount              Decimal        @default(0) @db.Decimal(16, 2)
+  deliveryCharge        Decimal        @default(0) @map("delivery_charge") @db.Decimal(16, 2)
+  taxAmount             Decimal        @default(0) @map("tax_amount") @db.Decimal(16, 2)
+  grandTotal            Decimal        @map("grand_total") @db.Decimal(16, 2)
+  paymentStatus         String         @default("pending") @map("payment_status")
+  orderStatus           String         @default("pending") @map("order_status")
+  customerNote          String?        @map("customer_note") @db.Text
+  internalNote          String?        @map("internal_note") @db.Text
+  confirmedAt           DateTime?      @map("confirmed_at")
+  deliveredAt           DateTime?      @map("delivered_at")
+  cancelledAt           DateTime?      @map("cancelled_at")
+  createdAt             DateTime       @default(now()) @map("created_at")
+  updatedAt             DateTime       @updatedAt @map("updated_at")
+  customer              User?          @relation("Order_customerId", fields: [customerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  moderator             User?          @relation("Order_moderatorId", fields: [moderatorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdByUser         User?          @relation("Order_createdBy", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  confirmedByUser       User?          @relation("Order_confirmedBy", fields: [confirmedBy], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  orderItemByOrderId    OrderItem[]    @relation("OrderItem_orderId")
+  orderHistoryByOrderId OrderHistory[] @relation("OrderHistory_orderId")
+  orderReturnByOrderId  OrderReturn[]  @relation("OrderReturn_orderId")
+  commissionByOrderId   Commission[]   @relation("Commission_orderId")
+  paymentByOrderId      Payment[]      @relation("Payment_orderId")
+  shipmentByOrderId     Shipment?      @relation("Shipment_orderId")
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id                       BigInt             @id @default(autoincrement())
+  orderId                  BigInt             @map("order_id")
+  productId                BigInt             @map("product_id")
+  variantId                BigInt             @map("variant_id")
+  sellingUnitId            BigInt             @map("selling_unit_id")
+  productName              String             @map("product_name")
+  sku                      String
+  variantSnapshot          Json               @map("variant_snapshot")
+  unitName                 String             @map("unit_name")
+  quantity                 Decimal            @db.Decimal(16, 6)
+  conversionFactor         Decimal            @map("conversion_factor") @db.Decimal(20, 8)
+  baseQuantity             Decimal            @map("base_quantity") @db.Decimal(16, 6)
+  reservedQuantity         Decimal            @default(0) @map("reserved_quantity") @db.Decimal(16, 6)
+  fulfilledQuantity        Decimal            @default(0) @map("fulfilled_quantity") @db.Decimal(16, 6)
+  unitPrice                Decimal            @map("unit_price") @db.Decimal(16, 2)
+  baseUnitCost             Decimal            @map("base_unit_cost") @db.Decimal(20, 8)
+  discount                 Decimal            @default(0) @db.Decimal(16, 2)
+  allocatedOrderDiscount   Decimal            @default(0) @map("allocated_order_discount") @db.Decimal(16, 2)
+  taxAmount                Decimal            @default(0) @db.Decimal(16, 2)
+  totalPrice               Decimal            @map("total_price") @db.Decimal(16, 2)
+  totalCost                Decimal            @map("total_cost") @db.Decimal(16, 2)
+  returnedQuantity         Decimal            @default(0) @map("returned_quantity") @db.Decimal(16, 6)
+  createdAt                DateTime           @default(now()) @map("created_at")
+  updatedAt                DateTime           @updatedAt @map("updated_at")
+  order                    Order              @relation("OrderItem_orderId", fields: [orderId], references: [id], onDelete: Restrict)
+  product                  Product            @relation("OrderItem_productId", fields: [productId], references: [id], onDelete: Restrict)
+  variant                  ProductVariant     @relation("OrderItem_variantId", fields: [variantId], references: [id], onDelete: Restrict)
+  sellingUnit              VariantSellingUnit @relation("OrderItem_sellingUnitId", fields: [sellingUnitId], references: [id], onDelete: Restrict)
+  orderReturnByOrderItemId OrderReturn[]      @relation("OrderReturn_orderItemId")
+  commissionByOrderItemId  Commission[]       @relation("Commission_orderItemId")
+
+  @@map("order_items")
+}
+
+model OrderHistory {
+  id             BigInt   @id @default(autoincrement())
+  orderId        BigInt   @map("order_id")
+  userId         BigInt?  @map("user_id")
+  action         String
+  oldValues      Json?    @map("old_values")
+  newValues      Json?    @map("new_values")
+  note           String?  @db.Text
+  idempotencyKey String?  @unique @map("idempotency_key")
+  createdAt      DateTime @default(now()) @map("created_at")
+  order          Order    @relation("OrderHistory_orderId", fields: [orderId], references: [id], onDelete: Restrict)
+  user           User?    @relation("OrderHistory_userId", fields: [userId], references: [id], onDelete: Restrict)
+
+  @@map("order_histories")
+}
+
+model OrderReturn {
+  id                BigInt    @id @default(autoincrement())
+  orderId           BigInt    @map("order_id")
+  orderItemId       BigInt    @map("order_item_id")
+  quantity          Decimal   @db.Decimal(16, 6)
+  baseQuantity      Decimal   @map("base_quantity") @db.Decimal(16, 6)
+  restockQuantity   Decimal   @default(0) @map("restock_quantity") @db.Decimal(16, 6)
+  refundAmount      Decimal   @default(0) @map("refund_amount") @db.Decimal(16, 2)
+  reason            String    @db.Text
+  condition         String?
+  status            String    @default("pending")
+  createdBy         BigInt    @map("created_by")
+  approvedBy        BigInt?   @map("approved_by")
+  receivedAt        DateTime? @map("received_at")
+  restockedAt       DateTime? @map("restocked_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  order             Order     @relation("OrderReturn_orderId", fields: [orderId], references: [id], onDelete: Restrict)
+  orderItem         OrderItem @relation("OrderReturn_orderItemId", fields: [orderItemId], references: [id], onDelete: Restrict)
+  createdByUser     User      @relation("OrderReturn_createdBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  approvedByUser    User?     @relation("OrderReturn_approvedBy", fields: [approvedBy], references: [id], onDelete: Restrict)
+  paymentByReturnId Payment[] @relation("Payment_returnId")
+
+  @@map("order_returns")
+}
+
+// ========================================
+// COMMISSION
+// ========================================
+
+model CommissionRule {
+  id                 BigInt          @id @default(autoincrement())
+  name               String
+  moderatorId        BigInt?         @map("moderator_id")
+  categoryId         BigInt?         @map("category_id")
+  productId          BigInt?         @map("product_id")
+  variantId          BigInt?         @map("variant_id")
+  orderSource        String?         @map("order_source")
+  commissionType     CommissionType  @map("commission_type")
+  calculationBasis   String          @map("calculation_basis")
+  commissionValue    Decimal         @map("commission_value") @db.Decimal(16, 6)
+  commissionUnitId   BigInt?         @map("commission_unit_id")
+  minOrderAmount     Decimal?        @map("min_order_amount") @db.Decimal(16, 2)
+  maxCommission      Decimal?        @map("max_commission") @db.Decimal(16, 2)
+  priority           Int             @default(0)
+  effectiveFrom      DateTime?       @map("effective_from")
+  effectiveUntil     DateTime?       @map("effective_until")
+  status             Boolean         @default(true)
+  createdBy          BigInt          @map("created_by")
+  createdAt          DateTime        @default(now()) @map("created_at")
+  updatedAt          DateTime        @updatedAt @map("updated_at")
+  moderator          User?           @relation("CommissionRule_moderatorId", fields: [moderatorId], references: [id], onDelete: Restrict)
+  category           Category?       @relation("CommissionRule_categoryId", fields: [categoryId], references: [id], onDelete: Restrict)
+  product            Product?        @relation("CommissionRule_productId", fields: [productId], references: [id], onDelete: Restrict)
+  variant            ProductVariant? @relation("CommissionRule_variantId", fields: [variantId], references: [id], onDelete: Restrict)
+  commissionUnit     Unit?           @relation("CommissionRule_commissionUnitId", fields: [commissionUnitId], references: [id], onDelete: Restrict)
+  createdByUser      User            @relation("CommissionRule_createdBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  commissionByRuleId Commission[]    @relation("Commission_ruleId")
+
+  @@map("commission_rules")
+}
+
+model Commission {
+  id               BigInt         @id @default(autoincrement())
+  moderatorId      BigInt         @map("moderator_id")
+  orderId          BigInt         @map("order_id")
+  orderItemId      BigInt?        @map("order_item_id")
+  ruleId           BigInt         @map("rule_id")
+  ruleSnapshot     Json           @map("rule_snapshot")
+  commissionRate   Decimal        @map("commission_rate") @db.Decimal(16, 6)
+  eligibleQuantity Decimal?       @map("eligible_quantity") @db.Decimal(16, 6)
+  baseAmount       Decimal        @map("base_amount") @db.Decimal(16, 2)
+  commissionAmount Decimal        @map("commission_amount") @db.Decimal(16, 2)
+  adjustmentAmount Decimal        @default(0) @map("adjustment_amount") @db.Decimal(16, 2)
+  idempotencyKey   String         @unique @map("idempotency_key")
+  status           String         @default("pending")
+  approvedBy       BigInt?        @map("approved_by")
+  approvedAt       DateTime?      @map("approved_at")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+  moderator        User           @relation("Commission_moderatorId", fields: [moderatorId], references: [id], onDelete: Restrict)
+  order            Order          @relation("Commission_orderId", fields: [orderId], references: [id], onDelete: Restrict)
+  orderItem        OrderItem?     @relation("Commission_orderItemId", fields: [orderItemId], references: [id], onDelete: Restrict)
+  rule             CommissionRule @relation("Commission_ruleId", fields: [ruleId], references: [id], onDelete: Restrict)
+  approvedByUser   User?          @relation("Commission_approvedBy", fields: [approvedBy], references: [id], onDelete: Restrict)
+
+  @@map("commissions")
+}
+
+// ========================================
+// PAYMENT
+// ========================================
+
+model Payment {
+  id                       BigInt       @id @default(autoincrement())
+  orderId                  BigInt       @map("order_id")
+  returnId                 BigInt?      @map("return_id")
+  parentPaymentId          BigInt?      @map("parent_payment_id")
+  paymentMethod            String       @map("payment_method")
+  gatewayName              String?      @map("gateway_name")
+  transactionId            String?      @map("transaction_id")
+  idempotencyKey           String       @unique @map("idempotency_key")
+  type                     PaymentType
+  amount                   Decimal      @db.Decimal(16, 2)
+  gatewayFee               Decimal      @default(0) @map("gateway_fee") @db.Decimal(16, 2)
+  status                   String       @default("pending")
+  paidAt                   DateTime?    @map("paid_at")
+  createdAt                DateTime     @default(now()) @map("created_at")
+  updatedAt                DateTime     @updatedAt @map("updated_at")
+  order                    Order        @relation("Payment_orderId", fields: [orderId], references: [id], onDelete: Restrict)
+  returnRecord             OrderReturn? @relation("Payment_returnId", fields: [returnId], references: [id], onDelete: Restrict)
+  parentPayment            Payment?     @relation("Payment_parentPaymentId", fields: [parentPaymentId], references: [id], onDelete: Restrict)
+  paymentByParentPaymentId Payment[]    @relation("Payment_parentPaymentId")
+
+  @@map("payments")
+}
+
+// ========================================
+// SHIPMENT
+// ========================================
+
+model Shipment {
+  id             BigInt    @id @default(autoincrement())
+  orderId        BigInt    @unique @map("order_id")
+  courierName    String    @map("courier_name")
+  trackingNumber String?   @map("tracking_number")
+  consignmentId  String?   @map("consignment_id")
+  deliveryCharge Decimal   @default(0) @map("delivery_charge") @db.Decimal(16, 2)
+  codAmount      Decimal   @default(0) @map("cod_amount") @db.Decimal(16, 2)
+  status         String    @default("pending")
+  shippedAt      DateTime? @map("shipped_at")
+  deliveredAt    DateTime? @map("delivered_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  order          Order     @relation("Shipment_orderId", fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@map("shipments")
+}
+
+// ========================================
+// BETTER AUTH SESSION
+// ========================================
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+
+  userId String   @map("user_id")
+  user   AuthUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("auth_sessions")
+}
+
+// ========================================
+// BETTER AUTH ACCOUNT
+// ========================================
+
+model Account {
+  id                    String    @id
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  userId                String    @map("user_id")
+  accessToken           String?   @map("access_token") @db.Text
+  refreshToken          String?   @map("refresh_token") @db.Text
+  idToken               String?   @map("id_token") @db.Text
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at")
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at")
+  scope                 String?
+  password              String?   @db.Text
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  user AuthUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("auth_accounts")
+}
+
+// ========================================
+// BETTER AUTH VERIFICATION
+// ========================================
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String   @db.Text
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@index([identifier])
+  @@map("auth_verifications")
+}
+
+// ========================================
+// BETTER AUTH JWT JWKS
+// ========================================
+
+model Jwks {
+  id         String    @id
+  publicKey  String    @map("public_key") @db.Text
+  privateKey String    @map("private_key") @db.Text
+  createdAt  DateTime  @default(now()) @map("created_at")
+  expiresAt  DateTime? @map("expires_at")
+  alg        String?
+  crv        String?
+
+  @@map("auth_jwks")
+}
+
+model StoreSetting {
+  id String @id @default("store")
+
+  storeName    String @default("Vabna Bari")
+  storeEmail   String @default("support@vabnabari.com")
+  phone        String @default("")
+  address      String @default("")
+  description  String @default("")
+  logoUrl      String @default("")
+  logoPublicId String @default("")
+
+  currency     String @default("BDT")
+  timezone     String @default("Asia/Dhaka")
+  language     String @default("bn")
+  dateFormat   String @default("DD/MM/YYYY")
+  primaryColor String @default("#D64E3D")
+
+  orderPrefix          String  @default("VB")
+  minimumOrder         Int     @default(100)
+  lowStockThreshold    Int     @default(5)
+  reserveStock         Boolean @default(true)
+  guestCheckout        Boolean @default(true)
+  customerRegistration Boolean @default(true)
+
+  orderEmail           Boolean @default(true)
+  orderSms             Boolean @default(false)
+  lowStockNotification Boolean @default(true)
+
+  twoFactor       Boolean @default(false)
+  sessionTimeout  Int     @default(60)
+  maintenanceMode Boolean @default(false)
+
+  updatedAt DateTime @updatedAt
+}
+
+enum WebsiteContentType {
+  banner
+  promo
+  service
+  category
+  flashSale
+  featured
+  promoBanner
+  newArrivals
+}
+
+enum WebsiteContentStatus {
+  published
+  draft
+}
+
+model WebsiteContent {
+  id String @id @default(cuid())
+
+  type WebsiteContentType
+
+  title    String
+  subtitle String @default("")
+  content  String @default("")
+
+  imageUrl      String @default("")
+  imagePublicId String @default("")
+
+  buttonText String @default("")
+  buttonUrl  String @default("")
+
+  phoneNumber   String @default("")
+  helpCenterUrl String @default("")
+
+  status  WebsiteContentStatus @default(draft)
+  enabled Boolean              @default(true)
+
+  sortOrder Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([type])
+  @@index([status])
+  @@index([enabled])
+  @@index([sortOrder])
+}

@@ -1,0 +1,30 @@
+-- CreateTable
+CREATE TABLE "StoreSetting" (
+    "id" TEXT NOT NULL DEFAULT 'store',
+    "storeName" TEXT NOT NULL DEFAULT 'Vabna Bari',
+    "storeEmail" TEXT NOT NULL DEFAULT 'support@vabnabari.com',
+    "phone" TEXT NOT NULL DEFAULT '',
+    "address" TEXT NOT NULL DEFAULT '',
+    "description" TEXT NOT NULL DEFAULT '',
+    "logoUrl" TEXT NOT NULL DEFAULT '',
+    "currency" TEXT NOT NULL DEFAULT 'BDT',
+    "timezone" TEXT NOT NULL DEFAULT 'Asia/Dhaka',
+    "language" TEXT NOT NULL DEFAULT 'bn',
+    "dateFormat" TEXT NOT NULL DEFAULT 'DD/MM/YYYY',
+    "primaryColor" TEXT NOT NULL DEFAULT '#D64E3D',
+    "orderPrefix" TEXT NOT NULL DEFAULT 'VB',
+    "minimumOrder" INTEGER NOT NULL DEFAULT 100,
+    "lowStockThreshold" INTEGER NOT NULL DEFAULT 5,
+    "reserveStock" BOOLEAN NOT NULL DEFAULT true,
+    "guestCheckout" BOOLEAN NOT NULL DEFAULT true,
+    "customerRegistration" BOOLEAN NOT NULL DEFAULT true,
+    "orderEmail" BOOLEAN NOT NULL DEFAULT true,
+    "orderSms" BOOLEAN NOT NULL DEFAULT false,
+    "lowStockNotification" BOOLEAN NOT NULL DEFAULT true,
+    "twoFactor" BOOLEAN NOT NULL DEFAULT false,
+    "sessionTimeout" INTEGER NOT NULL DEFAULT 60,
+    "maintenanceMode" BOOLEAN NOT NULL DEFAULT false,
+    "updatedAt" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "StoreSetting_pkey" PRIMARY KEY ("id")
+);
