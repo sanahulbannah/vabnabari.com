@@ -146,7 +146,7 @@ const dateFormat = (value?: string | null) => {
   });
 };
 
-const API_URL =https://api.vabnabari.comhttps://api.vabnabari.com
+const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "https://api.vabnabari.com/api";
 
 const ORDER_STATUSES = [

@@ -1,11 +1,10 @@
+
 import RecentOrders from "@/components/dashboard/overview/RecentOrders";
 import SelesChart from "@/components/dashboard/overview/SelesChart";
 import Statistics from "@/components/dashboard/overview/Statistics";
-import { Clock, CheckCircle2 } from "lucide-react";
+import { Clock } from "lucide-react";
 
-export const instant = false;
-
-export const sales = [
+const sales = [
   { day: "Mon", value: 35 },
   { day: "Tue", value: 55 },
   { day: "Wed", value: 42 },
@@ -18,7 +17,6 @@ export const sales = [
 export default function DashboardPage() {
   return (
     <div className="space-y-7 bg-[#FFF5F2]">
-      {/* Header */}
       <div
         data-aos="fade-up"
         className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center"
@@ -37,15 +35,12 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Statistics */}
       <div data-aos="fade-up">
         <Statistics />
       </div>
 
-      {/* Sales Overview */}
       <SelesChart />
 
-      {/* Recent Orders */}
       <RecentOrders />
     </div>
   );

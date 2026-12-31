@@ -185,13 +185,12 @@ export default function OrdersPage() {
 
         const res = await fetch(
           `${process.env.NEXT_PUBLIC_API_URL || "https://api.vabnabari.com/api"}/orders`,
-          {https://api.vabnabari.comhttps://api.vhttps://api.vabnabari.com.com.com.com.com.com.com.com.com.com
+          {
             method: "GET",
             credentials: "include",
             headers: {
               "Content-Type": "application/json",
             },
-            signal: controller.signal,
           },
         );
 
