@@ -4,7 +4,7 @@ import { authenticateAdmin } from "../middleware/auth.middleware.ts";
 
 const router = Router();
 
-router.post("/upload", authenticateAdmin, upload.single("file"), uploadImage);
-router.delete("/destroy", authenticateAdmin, DeleteImage);
+router.post("/upload", upload.single("file"), uploadImage);
+router.delete("/destroy", DeleteImage);
 
 export const imageRoutes = router;
