@@ -1,9 +1,18 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { Heart, Menu, Search, ShoppingCart, User, X } from "lucide-react";
+import {
+  Heart,
+  Menu,
+  Search,
+  ShoppingCart,
+  User,
+  X,
+} from "lucide-react";
 
 import { useCartStore } from "@/stores/cart-store";
 import { useWishStore } from "@/stores/wishStore";
@@ -40,7 +49,10 @@ export default function Header() {
   const carts = useCartStore((state) => state.carts);
   const wishs = useWishStore((state) => state.wishs);
 
-  const cartCount = carts.reduce((total, item) => total + item.quantity, 0);
+  const cartCount = carts.reduce(
+    (total, item) => total + item.quantity,
+    0,
+  );
 
   const wishCount = wishs.length;
 
@@ -57,7 +69,8 @@ export default function Header() {
         setStore({
           storeName: setting.storeName || "Vabna Bari",
           logoUrl: setting.logoUrl || "/logo.png",
-          description: setting.description || "আপনার কেনাকাটার আস্থাঘর",
+          description:
+            setting.description || "আপনার কেনাকাটার আস্থাঘর",
         });
       } catch (error) {
         console.error("Header settings error:", error);
@@ -66,6 +79,11 @@ export default function Header() {
 
     getSettings();
   }, []);
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
   const handleAccount = async () => {
     if (accountLoading) return;
 
@@ -77,21 +95,16 @@ export default function Header() {
         credentials: "include",
       });
 
-      const responseText = await res.text();
-
-      console.log("Account API Status:", res.status);
-      console.log("Account API Response:", responseText);
-
       if (res.status === 401) {
         router.push("/login");
         return;
       }
 
       if (!res.ok) {
-        throw new Error(`API Error: ${res.status} - ${responseText}`);
+        throw new Error(`API Error: ${res.status}`);
       }
 
-      const result = JSON.parse(responseText);
+      const result = await res.json();
       const user = result.user;
 
       if (!result.success || !user) {
@@ -112,6 +125,7 @@ export default function Header() {
       setAccountLoading(false);
     }
   };
+
   const actions = [
     {
       label: "Wishlist",
@@ -129,106 +143,125 @@ export default function Header() {
 
   return (
     <>
-      <div className="bg-primary px-4 py-2 text-center text-xs text-white">
+      <div className="bg-primary px-3 py-2 text-center text-[11px] leading-relaxed text-white sm:text-xs">
         {store.storeName} এ স্বাগতম! {store.description}
       </div>
 
       <header className="sticky top-0 z-40 border-b border-gray-100 bg-white shadow-sm">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setOpen(!open)}
-              title="Menu"
-              aria-label="মেনু"
-              className="rounded-lg bg-light-bg p-2 text-primary lg:hidden"
-            >
-              {open ? <X size={20} /> : <Menu size={20} />}
-            </button>
-
-            <Link href="/">
-              <img
-                src={store.logoUrl}
-                alt={store.storeName}
-                className="h-14 w-auto object-contain md:h-16"
-              />
-            </Link>
-          </div>
-
-          <form
-            action="/shop"
-            method="GET"
-            className="order-last flex w-full items-center rounded-full border-2 border-primary/20 bg-white p-1 transition focus-within:border-primary md:order-none md:max-w-xl md:flex-1"
-          >
-            <Search size={18} className="ml-3 shrink-0 text-gray-400" />
-
-            <input
-              type="search"
-              name="search"
-              placeholder="পণ্য খুঁজুন..."
-              className="min-w-0 flex-1 bg-transparent px-3 text-sm text-gray-700 outline-none"
-            />
-
-            <button
-              type="submit"
-              className="rounded-full bg-primary px-5 py-2 text-sm text-white transition hover:opacity-90"
-            >
-              Search
-            </button>
-          </form>
-
-          <div className="flex items-center gap-2 sm:gap-4">
-            {actions.map(({ label, href, icon: Icon, count }) => (
-              <Link
-                key={href}
-                href={href}
-                title={label}
-                className="group flex flex-col items-center text-secondary"
+        <div className="mx-auto max-w-7xl px-3 sm:px-4">
+          <div className="flex flex-wrap items-center justify-between gap-y-3 py-3 lg:flex-nowrap lg:gap-6">
+            {/* Logo and Mobile Menu */}
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <button
+                type="button"
+                onClick={() => setOpen((prev) => !prev)}
+                title="Menu"
+                aria-label="মেনু"
+                aria-expanded={open}
+                className="shrink-0 rounded-lg bg-light-bg p-2 text-primary transition hover:bg-primary hover:text-white lg:hidden"
               >
-                <span className="relative rounded-full p-2 transition group-hover:bg-light-bg group-hover:text-primary">
-                  <Icon size={21} />
+                {open ? <X size={20} /> : <Menu size={20} />}
+              </button>
 
-                  {count > 0 && (
-                    <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white">
-                      {count > 99 ? "99+" : count}
-                    </span>
-                  )}
+              <Link
+                href="/"
+                className="flex min-w-0 items-center"
+              >
+                <Image
+                  src={store.logoUrl}
+                  alt={store.storeName}
+                  width={180}
+                  height={75}
+                  priority
+                  unoptimized
+                  className="h-10 w-auto max-w-[125px] object-contain sm:h-12 sm:max-w-[155px] lg:h-14 lg:max-w-[180px]"
+                />
+              </Link>
+            </div>
+
+            {/* Actions */}
+            <div className="flex shrink-0 items-center gap-1 sm:gap-3 lg:order-3">
+              {actions.map(({ label, href, icon: Icon, count }) => (
+                <Link
+                  key={href}
+                  href={href}
+                  title={label}
+                  className="group flex min-w-9 flex-col items-center text-secondary"
+                >
+                  <span className="relative rounded-full p-2 transition group-hover:bg-light-bg group-hover:text-primary">
+                    <Icon size={20} />
+
+                    {count > 0 && (
+                      <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-white ring-2 ring-white">
+                        {count > 99 ? "99+" : count}
+                      </span>
+                    )}
+                  </span>
+
+                  <span className="hidden text-[11px] sm:block">
+                    {label}
+                  </span>
+                </Link>
+              ))}
+
+              <button
+                type="button"
+                onClick={handleAccount}
+                disabled={accountLoading}
+                title="Account"
+                className="group flex min-w-9 flex-col items-center text-secondary disabled:opacity-60"
+              >
+                <span className="rounded-full p-2 transition group-hover:bg-light-bg group-hover:text-primary">
+                  <User size={20} />
                 </span>
 
-                <span className="hidden text-[11px] sm:block">{label}</span>
-              </Link>
-            ))}
+                <span className="hidden text-[11px] sm:block">
+                  {accountLoading ? "Loading..." : "Account"}
+                </span>
+              </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={handleAccount}
-              disabled={accountLoading}
-              title="Account"
-              className="group flex flex-col items-center text-secondary disabled:opacity-60"
+            {/* Search */}
+            <form
+              action="/shop"
+              method="GET"
+              className="order-last flex w-full items-center rounded-full border-2 border-primary/20 bg-white p-1 transition focus-within:border-primary lg:order-2 lg:w-auto lg:flex-1"
             >
-              <span className="rounded-full p-2 transition group-hover:bg-light-bg group-hover:text-primary">
-                <User size={21} />
-              </span>
+              <Search
+                size={18}
+                className="ml-3 shrink-0 text-gray-400"
+              />
 
-              <span className="hidden text-[11px] sm:block">
-                {accountLoading ? "Loading..." : "Account"}
-              </span>
-            </button>
+              <input
+                type="search"
+                name="search"
+                placeholder="পণ্য খুঁজুন..."
+                className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-gray-700 outline-none"
+              />
+
+              <button
+                type="submit"
+                className="shrink-0 rounded-full bg-primary px-4 py-2 text-xs text-white transition hover:opacity-90 sm:px-5 sm:text-sm"
+              >
+                Search
+              </button>
+            </form>
           </div>
         </div>
 
+        {/* Navigation */}
         <nav
           className={`${
             open ? "block" : "hidden"
-          } border-t border-gray-100 lg:block`}
+          } border-t border-gray-100 bg-white lg:block`}
         >
-          <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-2 lg:flex-row lg:justify-center lg:gap-3">
+          <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-3 lg:flex-row lg:justify-center lg:gap-3 lg:py-2">
             {links.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
                 onClick={() => setOpen(false)}
-                className={`rounded-full px-5 py-2 text-sm transition ${
+                className={`rounded-full px-5 py-2.5 text-sm transition lg:py-2 ${
                   pathname === link.href
                     ? "bg-primary text-white"
                     : "text-secondary hover:bg-light-bg hover:text-primary"
